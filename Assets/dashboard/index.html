@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Guardian Dashboard</title>
+<style>
+  :root {
+    --blue: #4a9fde;
+    --blue-deep: #3a8fd0;
+    --blue-tile: rgba(255,255,255,0.18);
+    /* Phone CSS says #98DC76; on-device screenshots read darker (~#4CB050). Match visual. */
+    --aq-good: #4CB050;
+    --aq-moderate: #F6C550;
+    --aq-poor: #FC405B;
+    --aq-off: #C9C9C9;
+    --aq-off-ring: #ffffff; /* uncolored ring art (control-head-led.png) */
+    --accent: #5ec8e8;
+    --accent-icon: #6ec8f0;
+    --black: #000000;
+    --row-border: #2a2a2a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: auto;
+    margin: 0;
+    background: #0a0a0a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #fff;
+    overflow: hidden;
+    user-select: none;
+  }
+  .stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #0a0a0a;
+    padding: 0;
+  }
+  /* Canvas width matched to phone screenshot overlay (user measured blue ~612 ours vs
+     ~662 phone → scale 423 by 662/612 ≈ 458). Green banner height left alone (user: perfect). */
+  .phone {
+    width: 458px;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--black);
+    box-shadow: none;
+  }
+
+  /* Header strip intentionally removed (was header-bar.png, then a CSS/SVG
+     replacement) — the phone view now starts directly at the banner. */
+
+  /* Top bar: device picker + gear (advanced tabs / rename / manage devices). */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #000;
+  }
+  /* Dark override so the top bar reads as all-black except the device name itself -
+     the shared .dropdown look (white pill, used for the Timer select) doesn't fit here. */
+  .topbar .dropdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    background-color: #000;
+    color: #fff;
+    border-color: #444;
+    color-scheme: dark;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23fff' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  }
+  .topbar .dropdown option {
+    background-color: #000;
+    color: #fff;
+  }
+  .icon-btn {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: var(--accent-icon);
+    cursor: pointer;
+    padding: 0;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.08); }
+  .icon-btn .ico { width: 20px; height: 20px; }
+  /* gearBtn doubles as the Settings screen's back button - see openSettings/closeSettings -
+     so the topbar (device dropdown + this icon) stays visible and shared across both views
+     instead of a separate "<- Settings" header duplicating it. */
+  .icon-btn .ico-back { display: none; }
+  .icon-btn.open .ico-gear { display: none; }
+  .icon-btn.open .ico-back { display: block; }
+  /* Draws the eye to the gear icon on a truly fresh install (no device ever added) since the
+     device dropdown is hidden and there's otherwise nothing else pointing a new user at Settings. */
+  .icon-btn.attn, .settings-link.attn {
+    animation: gear-attn 1.6s ease-in-out infinite;
+    border-radius: 6px;
+  }
+  /* Extra horizontal breathing room so the pulsing ring doesn't sit flush against the text -
+     .settings-link otherwise has no horizontal padding at all (full-width row, text starts at
+     the very left edge). */
+  .settings-link.attn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  @keyframes gear-attn {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(58,143,208,0.55); }
+    50% { box-shadow: 0 0 0 6px rgba(58,143,208,0); }
+  }
+
+  /* GOOD / MODERATE / POOR / POWER OFF — same hex as phone #led-panel.
+     Height matched to app_1.png green bar (y=198..240 → 43px at 423-wide content). */
+  #banner {
+    flex: 0 0 auto;
+    height: 43px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    background: var(--aq-off);
+    color: #fff;
+    transition: background-color 0.25s ease;
+  }
+  #banner.good { background: var(--aq-good); }
+  #banner.fair { background: var(--aq-moderate); }
+  #banner.poor { background: var(--aq-poor); }
+  #banner.off { background: var(--aq-off); }
+
+  /* ========== KNOWN-GOOD LAYOUT (2026-07-24) — do not drift without asking ==========
+     Blue OUTER locked: 264 tall × .phone 458 wide. Display scale 150% (screen≈CSS×1.5).
+     .dash padding: 20 14 26
+     .left-stack height: 214
+     .tiles: UV/TIMER 107, gap 11, HEPA 106 (HEPA bottom = speed-bar bottom)
+     .tower: 61×153, flex-end, translateY(12.33)
+     .speed-display: translateY(12.33)
+     .pm-block height 73; #pm centered in label→tower gap, translateY(-1.33)
+     Backup: backup/dashboard-known-good-*.html + GermGuardian-code-*.zip
+     ============================================================================== */
+  .dash {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 264px;
+    background: linear-gradient(180deg, #5aabe4 0%, #3f95d8 55%, #368ccc 100%);
+    padding: 20px 14px 26px;
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    grid-template-rows: 1fr;
+    gap: 0 12px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .left-stack {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 0;
+    height: 214px;
+    align-self: start;
+  }
+  .tiles {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* HEPA bottom aligns with speed-bar bottom. DO NOT change unless user asks. */
+    grid-template-rows: 107px 106px;
+    gap: 11px;
+    align-content: start;
+    align-self: start;
+    height: auto;
+    min-height: 0;
+  }
+  .pm-block {
+    position: absolute;
+    top: 0;
+    left: 2px;
+    /* Height reaches tower top inside left-stack:
+       stack 214 − tower 153 + translateY 12.33 ≈ 73 */
+    height: 73px;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(58,143,208,0.85);
+  }
+  .pm-label {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.1;
+    opacity: 0.72;
+    white-space: nowrap;
+  }
+  #pm {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 0.95;
+    margin-top: 0;
+    letter-spacing: -1px;
+    /* 2 screen px higher @ 150% → 2/1.5 ≈ 1.33 CSS */
+    transform: translateY(-1.33px);
+  }
+  .tile {
+    background: rgba(255,255,255,0.18);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 4px 5px;
+    text-align: center;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .tile.hepa { grid-column: 1 / span 2; }
+  .tile .ico {
+    width: 33.6px;
+    height: 33.6px;
+    margin-bottom: 2px;
+    flex: 0 0 auto;
+  }
+  .tile.hepa .ico { width: 31.2px; height: 31.2px; }
+  .tile .lbl {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    margin-bottom: 1px;
+    opacity: 0.95;
+  }
+  .tile .val {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .tower {
+    /* Phone ~70 screen wide vs ours ~96 → scale 70/96; 84 * 70/96 ≈ 61 CSS */
+    width: 61px;
+    /* Top was ~48 screen px from blue edge; target 140 → +92 screen / 1.5 ≈ 61 CSS.
+       Shorten from top only; flex-end keeps bottom fixed. */
+    height: 153px;
+    position: relative;
+    flex: 0 0 auto;
+    align-self: flex-end;
+    display: flex;
+    align-items: stretch;
+    margin-left: 0;
+    /* Prior +16 screen (11 CSS); +2 more screen → +2/1.5 ≈ 1.33 CSS */
+    transform: translateY(12.33px);
+  }
+  .tower svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .speed-display {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding-bottom: 2px;
+    /* same shift as .tower */
+    transform: translateY(12.33px);
+  }
+  .mode-fan {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    width: 38px;
+    flex: 0 0 auto;
+    line-height: 1;
+  }
+  .mode-fan svg { width: 36px; height: 36px; display: block; }
+  #fanBlades {
+    transform-origin: 32px 32px;
+    transform-box: view-box;
+  }
+  #modeText {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    margin-top: 2px;
+    line-height: 1;
+  }
+  .meter {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 42px;
+  }
+  .meter span {
+    width: 7px;
+    background: rgba(255,255,255,0.28);
+    border-radius: 1px;
+    display: block;
+  }
+  .meter span.on { background: #fff; }
+  .meter span:nth-child(1) { height: 8px; }
+  .meter span:nth-child(2) { height: 16px; }
+  .meter span:nth-child(3) { height: 25px; }
+  .meter span:nth-child(4) { height: 33px; }
+  .meter span:nth-child(5) { height: 42px; }
+
+  /* Controls — keep our compact density (tighter than the phone's airy rows). */
+  .controls {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    background: #000;
+    padding: 2px 0 10px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--row-border);
+    min-height: 46px;
+  }
+  .row:first-child { border-top: none; }
+  .row .ico { width: 24px; height: 24px; flex: 0 0 auto; color: var(--accent-icon); }
+  .row .label {
+    flex: 1 1 auto;
+    font-size: 15px;
+    font-weight: 400;
+  }
+  .toggle {
+    position: relative;
+    width: 51px;
+    height: 31px;
+    flex: 0 0 auto;
+    border-radius: 16px;
+    background: #39393d;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 27px; height: 27px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(20px); }
+
+  .dropdown {
+    background-color: #ffffff;
+    color: #111111;
+    border: 1px solid #666;
+    border-radius: 6px;
+    padding: 6px 28px 6px 12px;
+    font-size: 15px;
+    appearance: none;
+    color-scheme: light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23333' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    cursor: pointer;
+    min-width: 88px;
+  }
+  .dropdown option {
+    background-color: #ffffff;
+    color: #111111;
+  }
+  .dropdown:disabled { opacity: 0.45; }
+  .dropdown.locked { opacity: 0.45; pointer-events: none; }
+
+  .speed-block {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .speed-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .speed-btns {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .speed-btns button {
+    height: 32px;
+    border-radius: 5px;
+    border: 1px solid #666;
+    background: #111;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .speed-btns button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+  }
+  .speed-btns button:disabled { opacity: 0.4; cursor: default; }
+
+  .note {
+    text-align: center;
+    font-size: 10px;
+    color: #666;
+    padding: 10px 12px 14px;
+    /* Reserve room for up to two lines so a transient busy/error message appearing or
+       clearing never changes .phone's total height - that used to make the window
+       resize itself mid-use just because a status note came and went. */
+    min-height: 26px;
+    box-sizing: content-box;
+  }
+  /* Shows only once #note has no real status/error/busy text in it (textContent === '') -
+     :empty matches exactly that, so this never competes with an actual message. Explicit
+     middle-grey (not currentColor) so it reads the same under either theme rather than
+     following .note's own theme-varying color. */
+  .note:empty::after {
+    content: "2026 Jeff Molofee (NeHe)";
+    color: #888;
+  }
+
+  /* Ring uses the same AQ palette as the top banner (phone LED art). */
+  .tower .ring { stroke: var(--aq-good); }
+  .dash.fair .tower .ring { stroke: var(--aq-moderate); }
+  .dash.poor .tower .ring { stroke: var(--aq-poor); }
+  .dash.off-state .tower .ring { stroke: var(--aq-off-ring); opacity: 0.85; }
+  .dash.off-state #pm { opacity: 0.35; }
+
+  /* ---- Settings panel (gear) ---- */
+  /* Starts below the topbar (not inset:0) so the topbar - device dropdown + the gear/back
+     icon-btn - stays visible and shared between the main and Settings views, instead of a
+     separate "<- Settings" header duplicating it. 40px = topbar's own padding + icon-btn
+     height (6+28+6). */
+  .settings-panel {
+    display: none;
+    position: absolute;
+    top: 40px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    background: #f2f2f2;
+    color: #222;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .settings-panel.show { display: flex; }
+  .phone { position: relative; }
+  .settings-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 4px 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .settings-label { font-size: 14px; font-weight: 500; color: #222; }
+  .settings-hint { font-size: 11px; color: #888; }
+  .settings-select, .settings-btn, .settings-input {
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    background: #fafafa;
+    color: #222;
+    max-width: 160px;
+  }
+  .settings-input { width: 140px; }
+  .settings-btn { cursor: pointer; white-space: nowrap; }
+  .settings-btn:hover { background: #f0f0f0; }
+  .settings-link {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: none;
+    padding: 14px 0;
+    font-size: 14px;
+    color: #1a73e8;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+  }
+  .settings-link:last-child { border-bottom: none; }
+  .settings-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 8px 2px 6px;
+  }
+
+  html[data-theme='light'] body,
+  html[data-theme='light'] .stage { background: #e8e8e8; }
+  html[data-theme='light'] .phone { background: #fff; }
+  html[data-theme='light'] .topbar { background: #fff; border-bottom: 1px solid #e5e5e5; }
+  html[data-theme='light'] .topbar .dropdown {
+    background-color: #fff; color: #222; border-color: #ccc; color-scheme: light;
+  }
+  html[data-theme='light'] .topbar .dropdown option { background: #fff; color: #222; }
+  html[data-theme='light'] .icon-btn { color: #3a8fd0; }
+  html[data-theme='light'] .note { color: #888; }
+  html[data-theme='light'] .controls { background: #fff; }
+  html[data-theme='light'] .row { border-top-color: #e5e5e5; }
+  html[data-theme='light'] .row .label { color: #222; }
+
+  html[data-theme='dark'] .settings-panel { background: #111; color: #eee; }
+  html[data-theme='dark'] .settings-card { background: #1e1e1e; box-shadow: none; }
+  html[data-theme='dark'] .settings-row { border-bottom-color: #333; }
+  html[data-theme='dark'] .settings-label { color: #eee; }
+  html[data-theme='dark'] .settings-select,
+  html[data-theme='dark'] .settings-btn,
+  html[data-theme='dark'] .settings-input { background: #2a2a2a; color: #eee; border-color: #444; }
+  html[data-theme='dark'] .settings-link { color: #6ec8f0; border-bottom-color: #333; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="topbar" id="topbar">
+      <select id="deviceSelect" class="dropdown" aria-label="Select device"></select>
+      <button id="gearBtn" class="icon-btn" type="button" aria-label="Settings">
+        <svg class="ico ico-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 13.4a7.6 7.6 0 0 0 0-2.8l2-1.5-2-3.4-2.4.9a7.7 7.7 0 0 0-2.4-1.4L14.2 3H9.8l-.4 2.2a7.7 7.7 0 0 0-2.4 1.4l-2.4-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2.8l-2 1.5 2 3.4 2.4-.9a7.7 7.7 0 0 0 2.4 1.4l.4 2.2h4.4l.4-2.2a7.7 7.7 0 0 0 2.4-1.4l2.4.9 2-3.4-2-1.5z"/>
+        </svg>
+        <svg class="ico ico-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M15 5l-7 7 7 7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div id="banner" class="off">NO DATA</div>
+
+    <div class="dash" id="dash">
+      <div class="left-stack">
+        <div class="pm-block">
+          <div class="pm-label">Particulate Matter</div>
+          <div id="pm">—</div>
+        </div>
+        <div class="tower">
+          <!-- Fills left column height; xMidYMin so the cap sits under the PM label. -->
+          <svg viewBox="0 0 80 204" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round">
+            <rect x="10" y="2" width="56" height="186" rx="11"/>
+            <circle class="ring" cx="38" cy="28" r="11" fill="none" stroke-width="3.5"/>
+            <rect x="35" y="170" width="21" height="6" rx="1.5" fill="none" stroke="#fff" stroke-width="1.8"/>
+            <line x1="37.5" y1="173" x2="53.5" y2="173" stroke="#5aabe4" stroke-width="2" stroke-linecap="round"/>
+            <path d="M11.7 196h52.6M11.7 202.8h52.6" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="speed-display">
+          <div class="mode-fan">
+            <svg viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="32" r="30" stroke="#fff" stroke-width="2.2"/>
+              <g id="fanBlades" fill="#fff">
+                <circle cx="32" cy="32" r="4.5"/>
+                <path d="M32 26c3.5-13 16-16 22-10-3.5 10-13 13.5-22 10z"/>
+                <path d="M38 32c13 3.5 16 16 10 22-10-3.5-13.5-13-10-22z"/>
+                <path d="M32 38c-3.5 13-16 16-22 10 3.5-10 13-13.5 22-10z"/>
+                <path d="M26 32c-13-3.5-16-16-10-22 10 3.5 13.5 13 10 22z"/>
+              </g>
+            </svg>
+            <div id="modeText">—</div>
+          </div>
+          <div class="meter" id="meter">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tiles">
+        <div class="tile">
+          <svg class="ico" viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="1.5">
+            <rect x="2.5" y="2.5" width="27" height="27" rx="2.5"/>
+            <circle cx="16" cy="16" r="5.2"/>
+            <text x="16" y="18.2" text-anchor="middle" fill="#fff" stroke="none" font-size="6.5" font-family="Arial,sans-serif" font-weight="700">UV</text>
+            <g stroke-linecap="round">
+              <path d="M16 6v2.2M16 23.8V26M6 16h2.2M23.8 16H26"/>
+              <path d="M8.6 8.6l1.5 1.5M21.9 21.9l1.5 1.5M8.6 23.4l1.5-1.5M21.9 10.1l1.5-1.5"/>
+            </g>
+          </svg>
+          <div class="lbl">UV BULB</div>
+          <div class="val" id="uvLife">—</div>
+        </div>
+        <div class="tile">
+          <svg class="ico" viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="1.5">
+            <rect x="2.5" y="2.5" width="27" height="27" rx="2.5"/>
+            <circle cx="16" cy="17.5" r="7"/>
+            <path d="M16 17.5V12.5" stroke-linecap="round"/>
+            <path d="M16 5.5v2.5M12.5 6.5h7" stroke-linecap="round"/>
+          </svg>
+          <div class="lbl">TIMER</div>
+          <div class="val" id="timerLife">—</div>
+        </div>
+        <div class="tile hepa">
+          <svg class="ico" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="1.6">
+            <rect x="8" y="6" width="14" height="24" rx="2"/>
+            <path d="M11.5 12h7M11.5 18h7M11.5 24h7" stroke-linecap="round"/>
+            <g fill="#fff" stroke="none">
+              <circle cx="27" cy="10" r="1.6"/>
+              <circle cx="31" cy="15" r="1.9"/>
+              <circle cx="30" cy="24" r="1.7"/>
+              <circle cx="26" cy="19" r="1.4"/>
+              <circle cx="27" cy="29" r="1.5"/>
+            </g>
+          </svg>
+          <div class="lbl">HEPA</div>
+          <div class="val" id="hepaLife">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="row">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v10" stroke-linecap="round"/>
+          <path d="M6.5 5.5a8 8 0 1 0 11 0"/>
+        </svg>
+        <div class="label">Power</div>
+        <button id="powerToggle" class="toggle" type="button" aria-label="Power"></button>
+      </div>
+      <div class="row">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="12" r="4"/>
+          <text x="12" y="14.2" text-anchor="middle" fill="currentColor" stroke="none" font-size="5.5" font-weight="700" font-family="sans-serif">UV</text>
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.5 4.5l1.8 1.8M17.7 17.7l1.8 1.8M4.5 19.5l1.8-1.8M17.7 6.3l1.8-1.8"/>
+        </svg>
+        <div class="label">UV Mode</div>
+        <button id="uvToggle" class="toggle" type="button" aria-label="UV Mode"></button>
+      </div>
+      <div class="row">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="13" r="7"/>
+          <path d="M12 13V8M12 3v2.5M9.5 4h5" stroke-linecap="round"/>
+        </svg>
+        <div class="label">Timer</div>
+        <select id="timerSelect" class="dropdown">
+          <option value="0">Off</option>
+          <option value="1">1 h</option>
+          <option value="2">2 h</option>
+          <option value="3">3 h</option>
+          <option value="4">4 h</option>
+          <option value="5">5 h</option>
+          <option value="6">6 h</option>
+          <option value="7">7 h</option>
+          <option value="8">8 h</option>
+        </select>
+      </div>
+      <div class="row speed-block">
+        <div class="speed-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M12 9.5c1.2-4.8 6-6 8.4-3.6-1.2 3.6-4.8 4.8-8.4 3.6zM14.5 12c4.8 1.2 6 6 3.6 8.4-3.6-1.2-4.8-4.8-3.6-8.4zM12 14.5c-1.2 4.8-6 6-8.4 3.6 1.2-3.6 4.8-4.8 8.4-3.6zM9.5 12c-4.8-1.2-6-6-3.6-8.4 3.6 1.2 4.8 4.8 3.6 8.4z"/>
+          </svg>
+          <div class="label">Speed</div>
+        </div>
+        <div class="speed-btns" id="speedBtns">
+          <button data-auto="1" type="button">Auto</button>
+          <button data-wind="5" type="button">5</button>
+          <button data-wind="4" type="button">4</button>
+          <button data-wind="3" type="button">3</button>
+          <button data-wind="2" type="button">2</button>
+          <button data-wind="1" type="button">1</button>
+        </div>
+      </div>
+      <div class="note" id="note">Waiting for live DEVICE_STATUS from the purifier…</div>
+    </div>
+    <div class="settings-panel" id="settingsPanel" aria-hidden="true">
+      <div class="settings-body">
+        <div class="settings-section-title">Preferences</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <div class="settings-label">Theme</div>
+              <div class="settings-hint">Follows Windows when set to System</div>
+            </div>
+            <select class="settings-select" id="themeSelect">
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <div class="settings-label">Polling Rate</div>
+              <div class="settings-hint">How often status refreshes</div>
+            </div>
+            <select class="settings-select" id="pollingSelect">
+              <option value="3">3 seconds</option>
+              <option value="5">5 seconds</option>
+              <option value="7">7 seconds</option>
+              <option value="10">10 seconds</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <div class="settings-label">Device LocalKey</div>
+              <div class="settings-hint" id="settingsDeviceHint">No device</div>
+            </div>
+            <button type="button" class="settings-btn" id="showKeyBtn">Show &amp; Copy</button>
+          </div>
+        </div>
+
+        <div class="settings-section-title">Devices</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <div class="settings-label">Device Name</div>
+              <div class="settings-hint">This device's display name</div>
+            </div>
+            <input type="text" class="settings-input" id="deviceNameInput" maxlength="60" />
+          </div>
+          <button type="button" class="settings-link" id="addOrRecoverDeviceBtn">Add / recover device (hold Link)…</button>
+        </div>
+
+        <div class="settings-section-title">Reports</div>
+        <div class="settings-card">
+          <button type="button" class="settings-link" data-report="devices">Devices</button>
+          <button type="button" class="settings-link" data-report="diagnostics">Diagnostics</button>
+          <button type="button" class="settings-link" data-report="status">Status</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let suppress = false;
+  let enabled = false;
+  let busy = false;
+  let lastTimer = 0;
+
+  function post(msg) {
+    if (window.chrome && chrome.webview) chrome.webview.postMessage(msg);
+  }
+
+  function reportHeight() {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const phone = document.querySelector('.phone');
+        if (!phone) return;
+        // Prefer scrollHeight so collapsed flex doesn't under-report.
+        const h = Math.ceil(Math.max(
+          phone.scrollHeight,
+          phone.offsetHeight,
+          phone.getBoundingClientRect().height
+        ));
+        // Also send the current CSS viewport size so the host can work out the ratio between
+        // its own size units and our CSS px (this machine runs at 150% display scaling, and
+        // WebView2's CSS space does not map 1:1 to the WinForms control size that hosts it).
+        // phoneWidth lets the host confirm the canvas is exactly the design width (458).
+        post({
+          type: 'layout',
+          height: h,
+          phoneWidth: Math.ceil(phone.getBoundingClientRect().width),
+          viewportHeight: window.innerHeight,
+          viewportWidth: window.innerWidth
+        });
+      });
+    });
+  }
+
+  function setEnabled(on) {
+    enabled = !!on;
+    applyInteractiveState();
+  }
+
+  function setBusy(on) {
+    busy = !!on;
+    applyInteractiveState();
+    const note = document.getElementById('note');
+    if (busy) {
+      note.textContent = 'Sending… (extra clicks ignored until this finishes)';
+    } else if (note.textContent.startsWith('Sending…')) {
+      note.textContent = '';
+    }
+  }
+
+  function setNote(text) {
+    document.getElementById('note').textContent = text || '';
+  }
+
+  function setBanner(text, cls) {
+    const banner = document.getElementById('banner');
+    banner.className = cls || 'off';
+    banner.textContent = text || 'NO DATA';
+  }
+
+  function applyInteractiveState() {
+    const can = enabled && !busy;
+    document.getElementById('powerToggle').disabled = !can;
+    document.getElementById('uvToggle').disabled = !can;
+    document.getElementById('timerSelect').disabled = !can;
+    document.querySelectorAll('#speedBtns button').forEach(b => b.disabled = !can);
+  }
+
+  function applyEmpty(hasKnownDevices) {
+    suppress = true;
+    const banner = document.getElementById('banner');
+    banner.className = 'off';
+    document.getElementById('pm').textContent = '—';
+    document.getElementById('uvLife').textContent = '—';
+    document.getElementById('hepaLife').textContent = '—';
+    document.getElementById('timerLife').textContent = '—';
+    document.getElementById('modeText').textContent = '—';
+    document.getElementById('dash').classList.remove('good', 'fair', 'poor');
+    document.getElementById('dash').classList.add('off-state');
+    setMeter(0);
+    setFanSpin(0);
+    setToggle('powerToggle', false);
+    setToggle('uvToggle', false);
+    document.getElementById('timerSelect').value = '0';
+    setSpeedHighlight(false, 0);
+    const gear = document.getElementById('gearBtn');
+    const addOrRecoverBtn = document.getElementById('addOrRecoverDeviceBtn');
+    if (hasKnownDevices === false) {
+      banner.textContent = 'No Devices Found';
+      document.getElementById('note').textContent = 'No purifier added yet — tap the gear icon above to add one.';
+      gear.classList.add('attn');
+      addOrRecoverBtn.classList.add('attn');
+    } else {
+      banner.textContent = 'NO DATA';
+      document.getElementById('note').textContent = 'Waiting for live DEVICE_STATUS from the purifier…';
+      gear.classList.remove('attn');
+      addOrRecoverBtn.classList.remove('attn');
+    }
+    suppress = false;
+    reportHeight();
+  }
+
+  function applyStatus(s) {
+    suppress = true;
+    const banner = document.getElementById('banner');
+    const dash = document.getElementById('dash');
+    if (!s.power) {
+      banner.className = 'off';
+      banner.textContent = 'OFF';
+      dash.classList.remove('good', 'fair', 'poor');
+      dash.classList.add('off-state');
+      document.getElementById('pm').textContent = '—';
+      document.getElementById('modeText').textContent = 'OFF';
+      setMeter(0);
+      setFanSpin(0);
+    } else {
+      dash.classList.remove('off-state', 'good', 'fair', 'poor');
+      const aq = s.airQuality|0;
+      if (aq <= 100) { banner.className = 'good'; banner.textContent = 'GOOD'; }
+      else if (aq <= 200) { banner.className = 'fair'; banner.textContent = 'MODERATE'; }
+      else { banner.className = 'poor'; banner.textContent = 'POOR'; }
+      dash.classList.add(banner.className); // ring color mirrors the banner status
+      document.getElementById('pm').textContent = String(aq);
+      document.getElementById('modeText').textContent = s.auto ? 'AUTO' : String(s.wind);
+      setMeter(s.wind|0);
+      setFanSpin(s.wind|0);
+    }
+    document.getElementById('uvLife').textContent = s.bulbPct + '%';
+    document.getElementById('hepaLife').textContent = s.filterPct + '%';
+    document.getElementById('timerLife').textContent = (s.timer > 0) ? (s.timer + 'h') : '--';
+    setToggle('powerToggle', !!s.power);
+    setToggle('uvToggle', !!s.uv);
+    document.getElementById('timerSelect').value = String(s.timer|0);
+    lastTimer = s.timer|0;
+    setSpeedHighlight(!!s.auto, s.wind|0);
+    // A fresh status round-trip means the link is healthy — clear any stale busy/error note.
+    document.getElementById('note').textContent = '';
+    suppress = false;
+    reportHeight();
+  }
+
+  function setToggle(id, on) {
+    document.getElementById(id).classList.toggle('on', !!on);
+  }
+  function setMeter(level) {
+    document.querySelectorAll('#meter span').forEach((el, i) => {
+      el.classList.toggle('on', i < level);
+    });
+  }
+  // Fan blade rotation is driven by rAF (not a CSS animation swap) specifically so a speed
+  // change eases the rotation speed toward the new target instead of jumping straight to it
+  // - going from speed 5 to speed 1 used to snap from a near-blur to almost stopped instantly.
+  let fanAngle = 0;
+  let fanVelocity = 0;        // deg/sec, current
+  let fanTargetVelocity = 0;  // deg/sec, target
+  let fanRafId = null;
+  let fanLastTs = null;
+
+  function fanVelocityForLevel(n) {
+    if (n <= 0) return 0;
+    // Seconds per revolution — speed 1 is leisurely, 5 is brisk.
+    const sec = ({ 1: 5.5, 2: 3.5, 3: 2.2, 4: 1.35, 5: 0.8 })[n] || 2.2;
+    return 360 / sec;
+  }
+
+  function fanTick(ts) {
+    if (fanLastTs === null) fanLastTs = ts;
+    const dt = Math.min(0.1, (ts - fanLastTs) / 1000); // clamp tab-throttling gaps
+    fanLastTs = ts;
+
+    // Exponential ease toward the target speed (~0.35s time constant) rather than an instant
+    // jump - this is what makes speed changes ramp instead of snap.
+    fanVelocity += (fanTargetVelocity - fanVelocity) * (1 - Math.exp(-dt / 0.35));
+    fanAngle = (fanAngle - fanVelocity * dt) % 360;
+
+    const blades = document.getElementById('fanBlades');
+    if (blades) blades.style.transform = `rotate(${fanAngle}deg)`;
+
+    if (Math.abs(fanVelocity) > 0.5 || Math.abs(fanTargetVelocity) > 0.5) {
+      fanRafId = requestAnimationFrame(fanTick);
+    } else {
+      fanVelocity = 0;
+      fanRafId = null;
+      fanLastTs = null;
+    }
+  }
+
+  /** Spin fan blades from wind 1..5 (1 = very slow). 0 / off = stopped - ramps smoothly
+   * to/from the new speed rather than jumping straight to it. */
+  function setFanSpin(level) {
+    fanTargetVelocity = fanVelocityForLevel(level | 0);
+    if (fanRafId === null) {
+      fanLastTs = null;
+      fanRafId = requestAnimationFrame(fanTick);
+    }
+  }
+  function setSpeedHighlight(auto, wind) {
+    document.querySelectorAll('#speedBtns button').forEach(b => {
+      const isAuto = b.dataset.auto === '1';
+      const w = parseInt(b.dataset.wind || '0', 10);
+      b.classList.toggle('active', isAuto ? auto : (!auto && w === wind));
+    });
+  }
+
+  // Set busy synchronously BEFORE posting — otherwise a second click can sneak through
+  // while the host EvalAsync round-trip for setBusy is still in flight.
+  function beginCommand() {
+    if (suppress || !enabled || busy) return false;
+    setBusy(true);
+    return true;
+  }
+
+  document.getElementById('powerToggle').addEventListener('click', () => {
+    if (!beginCommand()) return;
+    const next = !document.getElementById('powerToggle').classList.contains('on');
+    setToggle('powerToggle', next); // immediate feedback — host confirms via applyStatus
+    post({ type: 'power', value: next });
+  });
+  document.getElementById('uvToggle').addEventListener('click', () => {
+    if (!beginCommand()) return;
+    const next = !document.getElementById('uvToggle').classList.contains('on');
+    setToggle('uvToggle', next);
+    post({ type: 'uv', value: next });
+  });
+  document.getElementById('timerSelect').addEventListener('change', (e) => {
+    if (!beginCommand()) {
+      e.target.value = String(lastTimer);
+      return;
+    }
+    post({ type: 'timer', value: parseInt(e.target.value, 10) });
+  });
+  document.getElementById('speedBtns').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || !beginCommand()) return;
+    if (btn.dataset.auto === '1') post({ type: 'speed', auto: true });
+    else post({ type: 'speed', auto: false, wind: parseInt(btn.dataset.wind, 10) });
+  });
+
+  function openSettings() {
+    const panel = document.getElementById('settingsPanel');
+    panel.classList.add('show');
+    panel.setAttribute('aria-hidden', 'false');
+    const gear = document.getElementById('gearBtn');
+    gear.classList.add('open');
+    gear.setAttribute('aria-label', 'Back');
+    post({ type: 'requestSettings' });
+  }
+  function closeSettings() {
+    const panel = document.getElementById('settingsPanel');
+    panel.classList.remove('show');
+    panel.setAttribute('aria-hidden', 'true');
+    const gear = document.getElementById('gearBtn');
+    gear.classList.remove('open');
+    gear.setAttribute('aria-label', 'Settings');
+    post({ type: 'settingsClosed' });
+  }
+  function applyTheme(theme, effective) {
+    const eff = effective || (theme === 'light' ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', eff === 'light' ? 'light' : 'dark');
+    const sel = document.getElementById('themeSelect');
+    if (sel && theme) sel.value = theme;
+  }
+  function applySettings(s) {
+    if (!s) return;
+    applyTheme(s.theme, s.effectiveTheme);
+    const poll = document.getElementById('pollingSelect');
+    if (poll && s.pollingSeconds) {
+      const v = String(s.pollingSeconds);
+      if (![...poll.options].some(o => o.value === v)) {
+        const opt = document.createElement('option');
+        opt.value = v; opt.textContent = v + ' seconds';
+        poll.appendChild(opt);
+      }
+      poll.value = v;
+    }
+    const hint = document.getElementById('settingsDeviceHint');
+    if (hint) {
+      hint.textContent = s.deviceLabel
+        ? (s.deviceLabel + (s.hasLocalKey ? ' · key stored' : ' · no key yet'))
+        : 'No device';
+    }
+    const nameInput = document.getElementById('deviceNameInput');
+    // Don't stomp on an in-progress edit if a settings push happens to land while typing.
+    if (nameInput && document.activeElement !== nameInput) {
+      nameInput.value = s.deviceLabel || '';
+      nameInput.disabled = !s.deviceLabel;
+    }
+  }
+
+  document.getElementById('gearBtn').addEventListener('click', () => {
+    document.getElementById('gearBtn').classList.remove('attn');
+    if (document.getElementById('settingsPanel').classList.contains('show')) {
+      closeSettings();
+    } else {
+      openSettings();
+    }
+  });
+  document.getElementById('themeSelect').addEventListener('change', (e) => {
+    post({ type: 'setTheme', value: e.target.value });
+  });
+  document.getElementById('pollingSelect').addEventListener('change', (e) => {
+    post({ type: 'setPolling', seconds: parseInt(e.target.value, 10) });
+  });
+  document.getElementById('showKeyBtn').addEventListener('click', () => post({ type: 'showLocalKey' }));
+  document.getElementById('deviceNameInput').addEventListener('change', (e) => {
+    const value = e.target.value.trim();
+    if (value) post({ type: 'setDeviceName', value });
+  });
+  document.getElementById('addOrRecoverDeviceBtn').addEventListener('click', (e) => {
+    e.target.classList.remove('attn');
+    post({ type: 'addOrRecoverDevice' });
+  });
+  document.querySelectorAll('[data-report]').forEach(btn => {
+    btn.addEventListener('click', () => post({ type: 'openReport', report: btn.dataset.report }));
+  });
+
+  document.getElementById('deviceSelect').addEventListener('change', (e) => {
+    post({ type: 'deviceSelected', deviceId: e.target.value });
+  });
+
+  function setDevices(devices, selectedId) {
+    const sel = document.getElementById('deviceSelect');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    (devices || []).forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.name;
+      sel.appendChild(opt);
+    });
+    sel.value = selectedId || prev;
+    // Hide the picker entirely when there's nothing to switch between yet (e.g. before the
+    // first device is discovered) so the top bar doesn't show an empty dropdown.
+    sel.style.visibility = (devices || []).length > 0 ? 'visible' : 'hidden';
+    reportHeight();
+  }
+
+  window.applyStatus = applyStatus;
+  window.applyEmpty = applyEmpty;
+  window.setControlsEnabled = setEnabled;
+  window.setBusy = setBusy;
+  window.setNote = setNote;
+  window.setBanner = setBanner;
+  window.setDevices = setDevices;
+  window.openSettings = openSettings;
+  window.closeSettings = closeSettings;
+  window.applySettings = applySettings;
+  window.applyTheme = applyTheme;
+
+  applyEmpty();
+  setEnabled(false);
+  setDevices([], null);
+  window.addEventListener('load', reportHeight);
+  reportHeight();
+</script>
+</body>
+</html>

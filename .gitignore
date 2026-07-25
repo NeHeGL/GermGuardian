@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+publish/
+session*.log
+crash.log
+*.user
+
+# Dev-machine-specific Smart App Control workaround - the csproj's post-build target already
+# tolerates this file being absent (Condition="Exists(...)"), so it's fine to leave out of a
+# public checkout entirely rather than gitignore it after the fact if you've already committed
+# it - just don't `git add` it in the first place.
+SignForSmartAppControl.ps1
