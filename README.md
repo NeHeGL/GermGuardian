@@ -14,7 +14,7 @@ implemented natively here in C#.
 ## Why?
 
 I have a GermGuardian purifier sitting near my PC, and I don't like sideloading apps onto
-my phone - so a native Windows app made more sense for me than the official mobile one.
+my phone - so a native Windows app made more sense for me than the unofficial mobile hack.
 
 ## How this was reverse engineered
 
