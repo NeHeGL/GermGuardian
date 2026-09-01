@@ -11,3 +11,7 @@ crash.log
 # public checkout entirely rather than gitignore it after the fact if you've already committed
 # it - just don't `git add` it in the first place.
 SignForSmartAppControl.ps1
+
+# Detailed investigation/session log -- keeps full history for
+# continuity across sessions, but isn't meant for the public README
+DEVLOG.md
