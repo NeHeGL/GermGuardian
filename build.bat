@@ -1,5 +1,16 @@
 @echo off
 setlocal
+cd /d "%~dp0"
+
+rem -- the .NET 8 SDK: if it is missing, offer to install it with winget --
+dotnet --list-sdks 2>nul | findstr /b "8." >nul
+if errorlevel 1 if not defined CI (
+    echo The .NET 8 SDK was not found.
+    choice /m "Install it now with winget"
+    if not errorlevel 2 winget install -e --id Microsoft.DotNet.SDK.8 --accept-package-agreements --accept-source-agreements
+    set "PATH=%ProgramFiles%\dotnet;%PATH%"
+)
+
 
 echo ============================================================
 echo  GermGuardian Tray - self-contained single-file release build
@@ -12,7 +23,7 @@ if errorlevel 1 (
     echo Install the .NET 8 SDK from https://dotnet.microsoft.com/download
     echo ^(the SDK, not just the runtime - you need it to build from source^)
     echo.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -33,7 +44,7 @@ dotnet publish GermGuardianTray.csproj ^
 if errorlevel 1 (
     echo.
     echo Build failed - see errors above.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -41,4 +52,4 @@ echo.
 echo ============================================================
 echo  Done. GermGuardianTray.exe is in the "publish" folder.
 echo ============================================================
-pause
+if not defined CI pause

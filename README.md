@@ -118,7 +118,8 @@ useful to include if something goes wrong.
 ## Download
 
 Grab the latest release zip from the [Releases](../../releases) page — it contains a
-single self-contained `GermGuardianTray.exe` (no .NET install required) plus this README.
+single self-contained `GermGuardianTray.exe` (no .NET install required) plus this README and
+`app_image.jpg`.
 Unzip it anywhere and run the exe.
 
 **Windows will likely show a SmartScreen warning** ("Windows protected your PC") the first
@@ -135,5 +136,7 @@ dotnet build
 dotnet run
 ```
 
-Or run `build-release.bat` to produce the same self-contained single-file
-`GermGuardianTray.exe` the releases use, in a `publish/` folder.
+Or run **`build.bat`** to produce the same self-contained single-file
+`GermGuardianTray.exe` the releases use, in a `publish/` folder. The GitHub **Release**
+workflow runs that same `build.bat`, then publishes `GermGuardianTray-vX.Y.Z-windows-x64.zip`
+holding the program, `README.md` and `app_image.jpg`.
