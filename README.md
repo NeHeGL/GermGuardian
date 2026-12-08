@@ -113,7 +113,7 @@ useful to include if something goes wrong.
 ## Requirements
 
 - Windows 11 (or Windows 10 1809+) with a Bluetooth LE radio.
-- .NET 8 SDK, only if building from source (not needed for the release download below).
+- .NET 10 SDK, only if building from source (not needed for the release download below).
 
 ## Download
 

@@ -2,12 +2,12 @@
 setlocal
 cd /d "%~dp0"
 
-rem -- the .NET 8 SDK: if it is missing, offer to install it with winget --
-dotnet --list-sdks 2>nul | findstr /b "8." >nul
+rem -- the .NET 10 SDK: if it is missing, offer to install it with winget --
+dotnet --list-sdks 2>nul | findstr /b "10." >nul
 if errorlevel 1 if not defined CI (
-    echo The .NET 8 SDK was not found.
+    echo The .NET 10 SDK was not found.
     choice /m "Install it now with winget"
-    if not errorlevel 2 winget install -e --id Microsoft.DotNet.SDK.8 --accept-package-agreements --accept-source-agreements
+    if not errorlevel 2 winget install -e --id Microsoft.DotNet.SDK.10 --accept-package-agreements --accept-source-agreements
     set "PATH=%ProgramFiles%\dotnet;%PATH%"
 )
 
@@ -20,7 +20,7 @@ echo.
 where dotnet >nul 2>nul
 if errorlevel 1 (
     echo ERROR: .NET SDK not found on PATH.
-    echo Install the .NET 8 SDK from https://dotnet.microsoft.com/download
+    echo Install the .NET 10 SDK from https://dotnet.microsoft.com/download
     echo ^(the SDK, not just the runtime - you need it to build from source^)
     echo.
     if not defined CI pause
