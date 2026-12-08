@@ -4,8 +4,9 @@ namespace GermGuardianTray.UI;
 
 /// <summary>
 /// A small MessageBox lookalike with custom button labels ("Scan" / "Cancel" instead of the
-/// native "Yes" / "No") - plain MessageBox can't relabel its buttons on .NET 8 WinForms
-/// (TaskDialog with custom buttons only arrived in .NET 9). End users found "Yes/No" against a
+/// native "Yes" / "No") - plain MessageBox can't relabel its buttons, and WinForms' TaskDialog,
+/// which can, has no dark mode and would not match the dark title bar and DPI-scaled layout
+/// this dialog shares with MainForm. End users found "Yes/No" against a
 /// "click OK to start" message confusing, and generic "OK" is still meaningless out of context -
 /// naming the action ("Scan") is clearer than either.
 ///
