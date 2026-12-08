@@ -140,3 +140,9 @@ Or run **`build.bat`** to produce the same self-contained single-file
 `GermGuardianTray.exe` the releases use, in a `publish/` folder. The GitHub **Release**
 workflow runs that same `build.bat`, then publishes `GermGuardianTray-vX.Y.Z-windows-x64.zip`
 holding the program, `README.md` and `app_image.jpg`.
+
+## Support
+
+If you find this project useful, you can support my work on [Ko-fi](https://ko-fi.com/nehegl).
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/nehegl)
