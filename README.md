@@ -143,9 +143,9 @@ dotnet build
 dotnet run
 ```
 
-Or run **`build.bat`** to produce the same self-contained single-file
+Or run **`build_windows.bat`** to produce the same self-contained single-file
 `GermGuardianTray.exe` the releases use, in a `publish/` folder. The GitHub **Release**
-workflow runs that same `build.bat`, then publishes `GermGuardianTray-vX.Y.Z-windows-x64.zip`
+workflow runs that same `build_windows.bat`, then publishes `GermGuardianTray-vX.Y.Z-windows-x64.zip`
 holding the program, `README.md` and `app_image.jpg`.
 
 ## Support
