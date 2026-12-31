@@ -23,7 +23,7 @@ env:
   APP_FILES: 'publish\GermGuardianTray.exe'
 
 jobs:
-  win-release:
+  windows-release:
     runs-on: windows-latest
     steps:
       - name: Checkout
