@@ -2,6 +2,8 @@
 
 ## Setup (from the source code)
 
+Download the source code first: **Code**, then **Download ZIP** (or `git clone`). The release download is the finished program.
+
 Run `setup.bat` (Windows). It prepares everything the first time, **builds the .exe** and can start it.
 
 ## Why?
