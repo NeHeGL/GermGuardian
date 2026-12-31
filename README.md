@@ -1,5 +1,14 @@
 # GermGuardian Tray (Windows)
 
+## Easy setup (from the source code)
+
+Download the source (**Code**, then **Download ZIP**) and unzip it. Then:
+
+- **Windows:** double-click `setup.bat`.
+
+A small window offers **Start app**, **Build single program** and **Add shortcuts**. It installs what is needed, and asks before installing Python or other tools.
+The menu itself runs on Python; if you only want to build, you can run the build script directly instead.
+
 A Windows 11 system tray app for GermGuardian's Wi-Fi/BLE-connected air purifiers' BLE
 control board. Originally based on protocol details in
 [NicholasBly/GermGuardianBLE](https://github.com/NicholasBly/GermGuardianBLE) (an iOS
