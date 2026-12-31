@@ -1,7 +1,7 @@
 name: Release
 
 # The one way a release is made: run this workflow from the Actions tab with a version (e.g. v1.2.3).
-# It builds the .exe with build_windows.bat (the same script people use locally), then publishes
+# It builds the .exe with setup.bat (the same script people use locally), then publishes
 # GermGuardianTray-<version>-windows-x64.zip holding the program, README.md and app_image.jpg.
 
 on:
@@ -34,9 +34,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build with build_windows.bat
+      - name: Build with setup.bat
         shell: cmd
-        run: call build_windows.bat ${{ inputs.version }}
+        run: call .\setup.bat build ${{ inputs.version }}
 
       - name: Package the release zip
         shell: pwsh
