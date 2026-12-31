@@ -112,10 +112,6 @@ useful to include if something goes wrong.
 
 ## What's new
 
-### v2.0.0
-
-- The Windows build script is now `build_windows.bat` (was `build.bat`). No changes to the program itself.
-
 ### v1.1.1
 
 - Updated from .NET 8 to .NET 10 LTS. .NET 8 support ended on 2026-11-10; the program is still self-contained, so there is nothing new to install.
