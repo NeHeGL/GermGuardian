@@ -18,6 +18,17 @@ if errorlevel 3 set "DO=shortcuts" & goto :go
 if errorlevel 2 set "DO=build" & goto :go
 if errorlevel 1 set "DO=app" & goto :go
 :go
+call :dispatch %2
+set RC=%errorlevel%
+rem a double-clicked window must not vanish before the problem can be read
+if not "%RC%"=="0" if "%~1"=="" if not defined CI (
+    echo.
+    echo Something did not work. The messages above say why.
+    pause
+)
+exit /b %RC%
+
+:dispatch
 set "DO=%DO:-=_%"
 if /i "%DO%"=="app" goto :do_app
 if /i "%DO%"=="build" goto :do_build
@@ -32,7 +43,7 @@ start "" "publish\GermGuardianTray.exe"
 exit /b 0
 
 :do_build
-call :build %2
+call :build %1
 set RC=%errorlevel%
 exit /b %RC%
 
