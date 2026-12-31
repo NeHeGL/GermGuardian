@@ -1,24 +1,8 @@
 # GermGuardian Tray (Windows)
 
-## Easy setup (from the source code)
+## Setup (from the source code)
 
-Download the source (**Code**, then **Download ZIP**) and unzip it. Then:
-
-- **Windows:** double-click `setup.bat`.
-
-A small window offers **Start app**, **Build single program** and **Add shortcuts**. It installs what is needed, and asks before installing Python or other tools.
-The menu itself runs on Python; if you only want to build, you can run the build script directly instead.
-
-A Windows 11 system tray app for GermGuardian's Wi-Fi/BLE-connected air purifiers' BLE
-control board. Originally based on protocol details in
-[NicholasBly/GermGuardianBLE](https://github.com/NicholasBly/GermGuardianBLE) (an iOS
-app), but the command encryption and pairing scheme — which that project never
-solved — have since been reverse engineered from the original app's compiled binary and
-implemented natively here in C#.
-
-<p align="center">
-  <img src="app_image.jpg" alt="GermGuardian Tray screenshot" width="320">
-</p>
+Run `setup.bat` (Windows). It prepares everything the first time, **builds the .exe** and can start it.
 
 ## Why?
 
@@ -144,18 +128,6 @@ for a free, small open-source tool — click **More info → Run anyway**. If yo
 verify the exe yourself first, it's built directly from this source by the
 [release workflow](.github/workflows/release.yml), so you can always build it yourself
 instead (see below).
-
-## Build & run from source
-
-```
-dotnet build
-dotnet run
-```
-
-Or run **`build_windows.bat`** to produce the same self-contained single-file
-`GermGuardianTray.exe` the releases use, in a `publish/` folder. The GitHub **Release**
-workflow runs that same `build_windows.bat`, then publishes `GermGuardianTray-vX.Y.Z-windows-x64.zip`
-holding the program, `README.md` and `app_image.jpg`.
 
 ## Support
 
